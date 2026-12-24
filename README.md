@@ -57,6 +57,22 @@ long-stay probability is calibrated decile by decile.
 lowest photo-score quintile waited 100+ days 39.6% of the time vs 15.3% for the highest; the effect holds *within*
 rescuers (Spearman −0.20).
 
+**Donation-ask bandit** (`03_donation_ask_simulation.py`): which suggested amounts (4 ladders) and wording (plain vs
+"≈ 1 week of Kopi's food & shelter") each sponsor page shows is chosen by **Thompson sampling** on revenue per visitor,
+rewarded by completed payments only. No real donation data exists yet, so the policy is validated in a behavioural
+simulator over **500 randomly drawn donor populations** (willingness to give, anchoring, framing effect, all
+assumptions with wide ranges):
+
+| Visitors learned from | Thompson vs fixed ask (median) | Share of best possible | Beats fixed ask in |
+|---|---|---|---|
+| 300 (one shelter alone) | −0.7% | 75% | 47% of worlds |
+| 3,000 | +7.5% | 83% | 65% of worlds |
+| 30,000 (platform-wide pooling) | **+19.6%** | **92%** | **86% of worlds** |
+
+One shelter's traffic is too little to learn from, so the deployed design pools learning platform-wide. A permanent
+even A/B/n split loses ~5% for good. In the worst 5% of worlds (3,000 visitors) Thompson earns 16% less than the fixed
+ask. The demo ships priors only; it never presents simulated results as real data.
+
 ### Browser ↔ notebook parity
 The browser runs the exact exported models: tree dumps evaluated by a small TypeScript walker, the same ONNX file in
 ONNX Runtime Web. `npm test` checks features and probabilities against Python on 60 synthetic listings (no competition
@@ -74,7 +90,7 @@ Cost per 1,000 users vs expected funds raised is estimated in the writeup.
 ## Repository layout
 
 ```
-notebooks/            percent-format notebooks (EDA, validation, export)
+notebooks/            percent-format notebooks: 01 adoption wait, 02 photo appeal, 03 donation-ask bandit
 web/                  Vite + TypeScript app
   public/models/      exported models served to the browser
   src/model/          browser ports of the models (+ parity tests)

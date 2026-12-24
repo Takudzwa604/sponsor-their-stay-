@@ -2,10 +2,32 @@ import "./style.css";
 import { AdoptionModel, type Listing, type Prediction } from "./model/adoption";
 import { buildGoal, DEFAULT_COSTS, suggestions, type CostAssumptions } from "./goal";
 import { getPhotoModel, renderBooster } from "./booster";
+import { askAmounts, chooseArm, recordOutcome, type ArmCounts, type AskPolicy } from "./ask";
 import { decodePayload, encodePayload, pageId, sanitizeListing, MAX_DESC, type SponsorPayload } from "./share";
 
 const app = document.getElementById("app")!;
 let model: AdoptionModel;
+let askPolicy: AskPolicy | null = null;
+const ASK_LOCAL = "sts.ask.local";
+const loadAskLocal = (): Record<string, ArmCounts> => { try { return JSON.parse(localStorage.getItem(ASK_LOCAL) ?? "{}"); } catch { return {}; } };
+
+/** Pick (once per browser session per page) which ask ladder/framing to show, and count the impression. */
+function pageArm(id: string): string | null {
+  if (!askPolicy) return null;
+  const key = `sts.arm.${id}`;
+  const saved = sessionStorage.getItem(key);
+  if (saved && askPolicy.arms.some((a) => a.id === saved)) return saved;
+  const arm = chooseArm(askPolicy, loadAskLocal());
+  sessionStorage.setItem(key, arm);
+  localStorage.setItem(ASK_LOCAL, JSON.stringify(recordOutcome(loadAskLocal(), arm, null)));
+  return arm;
+}
+
+const careSpan = (amount: number, daily: number, name: string) => {
+  const d = amount / daily;
+  const t = d < 1.5 ? "1 day" : d < 13 ? `${Math.round(d)} days` : d < 50 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30)} months`;
+  return `≈ ${t} of ${name}'s food & shelter`;
+};
 
 // ---------- helpers ----------
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -229,8 +251,15 @@ function renderSponsor(enc: string, data: SponsorPayload) {
   const remaining = Math.max(0, g.total - raised);
   const name = l.Name.trim() || "This animal";
   const breed = [breedName(l.Breed1), l.Breed2 && l.Breed2 !== l.Breed1 ? breedName(l.Breed2) : ""].filter(Boolean).join(" / ");
-  const amounts = [...g.tiers.map((t) => ({ label: `${rm(t.amount)} · ${t.label}`, amount: t.amount })),
+  const armId = pageArm(id);
+  const arm = askPolicy?.arms.find((a) => a.id === armId);
+  const daily = l.Type === 2 ? c.dailyCareCat : c.dailyCareDog;
+  const careTiers = g.tiers.map((t) => t.amount);
+  const ladder = askPolicy && armId ? askAmounts(askPolicy, armId, careTiers) : careTiers;
+  const impact = arm ? arm.framing === "impact" : true;
+  const amounts = [...ladder.filter((a) => a < remaining).map((a) => ({ label: impact ? `${rm(a)} · ${careSpan(a, daily, name)}` : rm(a), amount: a })),
     ...(remaining > 0 ? [{ label: `${rm(remaining)} · everything left`, amount: remaining }] : [])];
+  const sim = askPolicy?.simulation.results.find((x) => x.visitors === 30000 && String(x.policy).startsWith("Thompson"));
 
   app.innerHTML = `
   <article class="sponsor">
@@ -248,6 +277,12 @@ function renderSponsor(enc: string, data: SponsorPayload) {
       ${remaining > 0 ? `<div class="amounts">${amounts.map((a) => `<button class="chip" data-amt="${a.amount}">${esc(a.label)}</button>`).join("")}<button class="chip" data-amt="custom">Other amount</button></div>`
         : `<p><span class="badge ok">Fully funded, thank you!</span></p>`}
       <table class="lines">${g.lines.map((x) => `<tr><td>${esc(x.label)}</td><td>${rm(x.amount)}</td></tr>`).join("")}<tr class="total"><td>Goal</td><td>${rm(g.total)}</td></tr></table>
+      ${arm ? `<details class="why"><summary>Why these amounts?</summary><p class="note">
+        This page is showing the <strong>${esc(arm.ladder)}</strong> amounts with <strong>${esc(arm.framing)}</strong> wording, picked by a
+        Thompson-sampling bandit that learns which ask raises the most money per visitor from <em>completed payments only</em> (clicks never count, so bots can't steer it).
+        ${sim ? `In ${askPolicy!.simulation.worlds} simulated donor populations, pooling what all sponsor pages learn earned a median
+        ${(Number(sim.lift_vs_default) * 100).toFixed(0)}% more than a fixed ask after 30,000 visitors (${(Number(sim.pct_of_oracle) * 100).toFixed(0)}% of the best possible).` : ""}
+        Demo: starts from priors only and learns from this browser's simulated gifts.</p></details>` : ""}
     </div>
     ${l.Description.trim() ? `<div class="card" style="margin-top:1rem"><h2>${esc(name)}'s story</h2><p class="story">${esc(l.Description)}</p></div>` : ""}
     <div class="card" style="margin-top:1rem">
@@ -284,6 +319,8 @@ function renderSponsor(enc: string, data: SponsorPayload) {
     if (err) { e.preventDefault(); app.querySelector("#payerr")!.textContent = err; return; }
     const n = String((pf.elements.namedItem("n") as HTMLInputElement).value).slice(0, 40);
     localStorage.setItem(giftsKey(id), JSON.stringify([...loadGifts(id), { a: amt, t: Date.now(), n }]));
+    // Bandit reward = completed payment only (in production: the webhook-verified amount, never a click)
+    if (armId) localStorage.setItem(ASK_LOCAL, JSON.stringify(recordOutcome(loadAskLocal(), armId, amt)));
     setTimeout(() => renderSponsor(enc, data), 0);
   });
   app.querySelector("#copy")?.addEventListener("click", async () => {
@@ -310,6 +347,7 @@ function route() {
   renderBuilder();
 }
 
-AdoptionModel.load(import.meta.env.BASE_URL + "models/")
-  .then((m) => { model = m; window.addEventListener("hashchange", route); route(); })
+const loadAsk = fetch(import.meta.env.BASE_URL + "models/ask_policy.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+Promise.all([AdoptionModel.load(import.meta.env.BASE_URL + "models/"), loadAsk])
+  .then(([m, ask]) => { model = m; askPolicy = ask; window.addEventListener("hashchange", route); route(); })
   .catch((e) => { app.innerHTML = `<div class="card"><h2>Couldn't load the model</h2><p class="error">${esc(e.message)}</p><p>Please refresh the page.</p></div>`; });
