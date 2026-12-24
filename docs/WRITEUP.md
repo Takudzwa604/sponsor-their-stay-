@@ -40,7 +40,7 @@ starter data. Everything runs on the visitor's device, so hosting and inference 
 ## Models and validation
 
 All numbers come from the public Kaggle notebook (GPU run; two runs gave identical results). **The live app serves
-exactly the model files that run exported**: LightGBM trees evaluated by a ~60-line TypeScript walker, and the same ONNX
+exactly the model files that run exported**: LightGBM trees evaluated by a small TypeScript tree walker, and the same ONNX
 file in ONNX Runtime Web. Unit tests check that browser and Python agree on features and probabilities.
 
 **1. Adoption-wait model.** LightGBM multiclass on listing fields plus a TF-IDF/ridge description score (English, Malay
@@ -111,7 +111,7 @@ Booster adds **18.8 MB** on first use (15 MB model, 3.9 MB runtime). Browsers ca
 **Expected funds (assumptions stated).** The simulator's median is **RM1.44 per sponsor-page visitor** with a fixed ask
 and **RM1.75** with pooled Thompson sampling: about **RM1,400–1,750 per 1,000 visitors**. That assumes 2–8% of visitors
 are willing to give and a median willingness to give of RM15–60. Halving those assumptions still leaves about RM700. On
-top, 200 rescuers × 10% unlock × RM5 = RM100 from the booster. **Even on a paid CDN, funds exceed running costs by more
+top, an assumed 200 rescuers × 10% unlocking × RM5 = RM100 from the booster. **Even on a paid CDN, funds exceed running costs by more
 than 300×.** The main real cost is the gateway's per-payment fee, which sponsors' gifts cover.
 
 ## Safeguards against bots and abuse
