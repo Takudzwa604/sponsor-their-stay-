@@ -78,6 +78,9 @@ print(paw.shape, "mean", y.mean().round(2), "std", y.std().round(2), "share at 1
 
 # %%
 import torch, torchvision
+torch.manual_seed(SEED)
+torch.backends.cudnn.deterministic = True     # reproducible GPU embeddings across reruns
+torch.backends.cudnn.benchmark = False
 
 class Embed(torch.nn.Module):
     def __init__(self, name):
@@ -327,13 +330,14 @@ head_json = dict(backbone=BEST_B, input_size=S, heuristics=list(H.columns), heur
                  built=time.strftime("%Y-%m-%d"))
 (OUT / "photo_head.json").write_text(json.dumps(head_json), encoding="utf-8")
 
-# Parity fixtures: copy 12 Pawpularity images to the web test folder with expected outputs
-# Images are competition data: kept locally (git-ignored), never committed or deployed.
-fx_dir = (OUT.parents[1] / "test-fixtures" / "images") if not ON_KAGGLE else (OUT / "fixtures"); fx_dir.mkdir(parents=True, exist_ok=True)
-fx = []
-for i in paw.sample(12, random_state=3).index:
-    src = PAW / "train" / f"{paw.Id[i]}.jpg"; shutil.copy(src, fx_dir / src.name)
-    fx.append(dict(file=src.name, heuristics=H.loc[i].round(5).tolist(), score=float(head.predict(((X_dep[i] - mu) / sd)[None])[0])))
-(fx_dir.parent / "photo_parity.json").write_text(json.dumps(fx), encoding="utf-8")
+# Browser parity fixtures (local only): 12 Pawpularity images + expected scores for web/e2e/booster.mjs.
+# Skipped on Kaggle so no competition images are written to public notebook outputs.
+if not ON_KAGGLE:
+    fx_dir = OUT.parents[1] / "test-fixtures" / "images"; fx_dir.mkdir(parents=True, exist_ok=True)   # git-ignored
+    fx = []
+    for i in paw.sample(12, random_state=3).index:
+        src = PAW / "train" / f"{paw.Id[i]}.jpg"; shutil.copy(src, fx_dir / src.name)
+        fx.append(dict(file=src.name, heuristics=H.loc[i].round(5).tolist(), score=float(head.predict(((X_dep[i] - mu) / sd)[None])[0])))
+    (fx_dir.parent / "photo_parity.json").write_text(json.dumps(fx), encoding="utf-8")
 for p in ["photo_backbone.onnx", "photo_head.json"]:
     print(f"{p:22s} {(OUT / p).stat().st_size/1e6:.2f} MB")

@@ -36,9 +36,10 @@ OUTRO = """## Summary
 
 * **Photo appeal** beats every baseline (RMSE 18.6 vs 20.6 for the mean; picks the better of two photos ~70% of the time),
   and its score tracks real adoption outcomes on a disjoint dataset, also within the same rescuer.
-* **Adoption wait**: QWK 0.419 / long-stay AUC 0.786 with a cover photo, 0.385 / 0.772 without (rule-of-thumb
-  baseline: 0.223 / 0.634). The free on-device photo score makes the paid Google Vision/NL features redundant. The
-  long-stay probability is calibrated, which is what turns it into an honest funding goal.
+* **Adoption wait**: with a cover photo the model clearly beats the rule-of-thumb and logistic baselines on QWK and
+  long-stay AUC (exact figures in Part 2's results table above). The free on-device photo score captures most of what
+  paid Google Vision/NL features add; the remaining gain is marginal and not worth a per-listing API bill. The long-stay
+  probability is calibrated, which is what turns it into an honest funding goal.
 * **Donation ask**: Thompson sampling is worth it only with pooled traffic: about +20% revenue vs a fixed ask at
   30,000 visitors, roughly break-even for one shelter alone (300). The simulator's parameters are assumptions; a live
   pilot must measure the real lift.

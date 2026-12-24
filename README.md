@@ -23,7 +23,9 @@ photos measurably shorten predicted waits.
 
 ## Models and validation
 
-All numbers come from the notebooks in [`notebooks/`](notebooks).
+All numbers are from the public Kaggle run of [`notebooks/sponsor_their_stay.ipynb`](notebooks/sponsor_their_stay.ipynb)
+(GPU, reproducible: two runs gave identical results), and **the app serves exactly the model files that run exported**.
+Local CPU runs differ in the third decimal (library versions).
 
 **Adoption-wait model** (`01_adoption_wait_model.py`): LightGBM multiclass on form fields + TF-IDF/ridge text score
 (+ cover-photo score when available). 5-fold **GroupKFold by RescuerID**: a validation rescuer is never seen in training.
@@ -31,14 +33,15 @@ All numbers come from the notebooks in [`notebooks/`](notebooks).
 | Model | QWK | Long-stay AUC | MAE (days) |
 |---|---|---|---|
 | Class prior | 0.000 | 0.500 | 43.8 |
-| Type × age rule of thumb | 0.223 | 0.634 | 42.8 |
-| Logistic regression | 0.242 | 0.683 | 42.2 |
-| LightGBM, form + text (**deployed when no photo**) | 0.385 | 0.772 | 39.2 |
-| + cover-photo score (**deployed with photo**) | **0.419** | **0.786** | **38.3** |
-| Photo model with median-imputed photo (rejected) | 0.368 | 0.764 | 39.6 |
-| + paid Google Vision / NL API features (not deployed) | 0.418 | 0.790 | 38.1 |
+| Type × age rule of thumb | 0.223 | 0.632 | 42.8 |
+| Logistic regression | 0.237 | 0.683 | 42.3 |
+| LightGBM, form + text (**deployed when no photo**) | 0.384 | 0.774 | 39.1 |
+| + cover-photo score (**deployed with photo**) | **0.411** | **0.788** | **38.1** |
+| Photo model with median-imputed photo (rejected) | 0.362 | 0.767 | 39.4 |
+| + paid Google Vision / NL API features (not deployed) | 0.420 | 0.791 | 38.0 |
 
-The top 10% of animals by predicted long-stay risk are true long-stayers 68% of the time (base rate 28%), and the
+Paid Google APIs add only +0.009 QWK / +0.002 AUC on top of the free on-device photo score, not worth a per-listing
+API bill. The top 10% of animals by predicted long-stay risk are true long-stayers 69% of the time (base rate 28%), and the
 long-stay probability is calibrated decile by decile.
 
 **Photo appeal model** (`02_photo_model.py`): trained on 9,912 Pawpularity photos, 5-fold CV.
@@ -47,14 +50,14 @@ long-stay probability is calibrated decile by decile.
 |---|---|---|
 | Predict the mean | 20.59 | 50% |
 | Hand-labelled photo flags | 20.59 | 51% |
-| Brightness/sharpness heuristics | 20.70 | 51% |
-| MobileNetV3 embedding + ridge | 18.88 | 68% |
-| **EfficientNet-B0 embedding + ridge (deployed)** | **18.57** | **70%** |
+| Brightness/sharpness heuristics | 20.72 | 51% |
+| MobileNetV3 embedding + ridge | 18.75 | 69% |
+| **EfficientNet-B0 embedding + ridge (deployed)** | **18.58** | **70%** |
 
 \*pairs whose true scores differ by ≥15 points.
 
 **External check:** scoring the first photo of 14,652 *adoption* listings (different animals, different outcome), the
-lowest photo-score quintile waited 100+ days 39.6% of the time vs 15.3% for the highest; the effect holds *within*
+lowest photo-score quintile waited 100+ days 39.6% of the time vs 15.4% for the highest; the effect holds *within*
 rescuers (Spearman −0.20).
 
 **Donation-ask bandit** (`03_donation_ask_simulation.py`): which suggested amounts (4 ladders) and wording (plain vs

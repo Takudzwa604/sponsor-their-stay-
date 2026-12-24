@@ -33,17 +33,17 @@
   "text_score",
   "photo_score"
  ],
- "photo_median": 37.72849655151367,
+ "photo_median": 37.727237701416016,
  "photo_clip": [
-  21.73043037414551,
-  70.02495887756352
+  21.718122034072877,
+  70.00713836669928
  ],
- "photo_p80": 45.68823776245117,
+ "photo_p80": 45.67516021728515,
  "thresholds": [
   -1.6,
-  2.15,
-  2.45,
-  2.775
+  2.1,
+  2.525,
+  2.95
  ],
  "mid_days": [
   0.5,
@@ -72,10 +72,10 @@
  "mixed_breed_id": 307,
  "validation": {
   "model": "M3: LightGBM (form + text + cover photo) [deployed]",
-  "qwk": 0.419,
-  "logloss": 1.33,
-  "auc_long_stay": 0.7862,
-  "mae_days": 38.3379
+  "qwk": 0.4109,
+  "logloss": 1.3284,
+  "auc_long_stay": 0.7883,
+  "mae_days": 38.1133
  },
  "features_nophoto": [
   "Type",
@@ -112,10 +112,10 @@
  ],
  "validation_nophoto": {
   "model": "M2: LightGBM (form + text) [deployed when no photo]",
-  "qwk": 0.3849,
-  "logloss": 1.3453,
-  "auc_long_stay": 0.7716,
-  "mae_days": 39.1695
+  "qwk": 0.3839,
+  "logloss": 1.3436,
+  "auc_long_stay": 0.7742,
+  "mae_days": 39.122
  },
  "baselines": [
   {
@@ -127,52 +127,52 @@
   },
   {
    "model": "B1: type × age-bucket lookup",
-   "qwk": 0.2235,
-   "logloss": 1.4331,
-   "auc_long_stay": 0.6339,
-   "mae_days": 42.7604
+   "qwk": 0.2231,
+   "logloss": 1.4336,
+   "auc_long_stay": 0.6323,
+   "mae_days": 42.7781
   },
   {
    "model": "B2: logistic regression (form)",
-   "qwk": 0.2419,
-   "logloss": 1.4095,
-   "auc_long_stay": 0.683,
-   "mae_days": 42.2199
+   "qwk": 0.2369,
+   "logloss": 1.4096,
+   "auc_long_stay": 0.6833,
+   "mae_days": 42.2805
   },
   {
    "model": "M1: LightGBM (form only)",
-   "qwk": 0.3801,
-   "logloss": 1.3493,
-   "auc_long_stay": 0.7688,
-   "mae_days": 39.3428
+   "qwk": 0.3798,
+   "logloss": 1.3459,
+   "auc_long_stay": 0.7735,
+   "mae_days": 39.252
   },
   {
    "model": "M2: LightGBM (form + text) [deployed when no photo]",
-   "qwk": 0.3849,
-   "logloss": 1.3453,
-   "auc_long_stay": 0.7716,
-   "mae_days": 39.1695
+   "qwk": 0.3839,
+   "logloss": 1.3436,
+   "auc_long_stay": 0.7742,
+   "mae_days": 39.122
   },
   {
    "model": "M3: LightGBM (form + text + cover photo) [deployed]",
-   "qwk": 0.419,
-   "logloss": 1.33,
-   "auc_long_stay": 0.7862,
-   "mae_days": 38.3379
+   "qwk": 0.4109,
+   "logloss": 1.3284,
+   "auc_long_stay": 0.7883,
+   "mae_days": 38.1133
   },
   {
    "model": "M3 when no photo uploaded (median imputed)",
-   "qwk": 0.3676,
-   "logloss": 1.3528,
-   "auc_long_stay": 0.7642,
-   "mae_days": 39.6029
+   "qwk": 0.3622,
+   "logloss": 1.35,
+   "auc_long_stay": 0.7671,
+   "mae_days": 39.3786
   },
   {
    "model": "A1: M3 + Google Vision/NL API features (not deployed)",
-   "qwk": 0.4175,
-   "logloss": 1.3265,
-   "auc_long_stay": 0.7895,
-   "mae_days": 38.0708
+   "qwk": 0.4198,
+   "logloss": 1.3268,
+   "auc_long_stay": 0.7906,
+   "mae_days": 37.9929
   }
  ],
  "breeds": [
