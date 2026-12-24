@@ -1,0 +1,14 @@
+data/
+*.csv
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.wrangler/
+models/*.onnx
+# competition images used only for local browser parity checks
+web/test-fixtures/images/
