@@ -25,6 +25,27 @@ ON_KAGGLE = Path("/kaggle/input").exists()
 ROOT = Path("/kaggle/working") if ON_KAGGLE else (Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent)
 OUT = ROOT / "export" if ON_KAGGLE else ROOT / "web/public/models"
 OUT.mkdir(parents=True, exist_ok=True)
+# %% [markdown]
+# Figure style: white surface, recessive grid, validated categorical slots (blue, orange, aqua), direct labels on
+# every series (orange/aqua sit below 3:1 contrast on white, so they are never the only cue).
+
+# %%
+import matplotlib
+if "__file__" in globals(): matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+INK, INK2, GRID, MUTED = "#191919", "#666666", "#e6e6e6", "#b3b3b3"
+S1, S2, S3 = "#257de0", "#f47230", "#00b894"
+plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 160, "font.size": 10, "axes.edgecolor": GRID,
+                     "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "text.color": INK,
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+                     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
+                     "lines.linewidth": 2, "axes.titleweight": "bold", "axes.titlesize": 11, "axes.titlelocation": "left"})
+FIG = Path("/kaggle/working/figures") if ON_KAGGLE else ROOT / "docs/figures"
+FIG.mkdir(parents=True, exist_ok=True)
+def save(fig, name):
+    fig.savefig(FIG / f"{name}.png", bbox_inches="tight", facecolor="white")
+    if "__file__" in globals(): plt.close(fig)
+    else: plt.show()
 
 # %% [markdown]
 # ## 1. Arms: 4 ask ladders × 2 framings
@@ -234,6 +255,20 @@ lc = pd.DataFrame({k: pd.Series(v).rolling(win, min_periods=1).mean().iloc[[299,
                    for k, v in curves.items() if k != "Oracle (upper bound)"},
                   index=["300", "1,000", "3,000", "10,000", "30,000"])
 print(lc.round(3))
+
+# %%
+fig, ax = plt.subplots(figsize=(7.2, 3.8))
+x = np.arange(1, 30_001)
+spec = [("Thompson sampling", S1, "-"), ("ε-greedy 10%", S2, "-"), ("Uniform A/B/n", S3, "-"), ("Fixed default (care/plain)", MUTED, "--")]
+for name, col, ls in spec:
+    yv = pd.Series(curves[name]).rolling(win, min_periods=50).mean().values * 100
+    ax.plot(x, yv, color=col, linestyle=ls, label=name)
+    ax.text(31_500, yv[-1], name.split(" (")[0], color=INK, fontsize=9, va="center")
+ax.set_xscale("log"); ax.set_xlim(100, 30_000)
+ax.set_xticks([300, 1000, 3000, 10_000, 30_000], ["300\none shelter", "1k", "3k", "10k", "30k\nplatform"])
+ax.set_ylabel("Visitors shown the best ask (%)"); ax.set_xlabel("Visitors learned from (log scale)")
+ax.set_title(f"Learning which ask works, across {N_WORLDS} simulated donor populations")
+save(fig, "bandit_learning_curve")
 
 # %% [markdown]
 # ## 6. Robustness: worlds where the default is already best, and where framing backfires

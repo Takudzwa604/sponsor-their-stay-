@@ -36,12 +36,36 @@ if ON_KAGGLE:
     cands = glob.glob("/kaggle/input/**/petfinder-adoption-prediction", recursive=True)
     DATA = Path(cands[0])
     OUT = Path("/kaggle/working/export")
+    ROOT = Path("/kaggle/working")
 else:
     ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
     DATA = ROOT / "data/raw/petfinder-adoption-prediction"
     OUT = ROOT / "web/public/models"
 OUT.mkdir(parents=True, exist_ok=True)
 
+# %% [markdown]
+# Figure style: white surface, recessive grid, validated categorical slots (blue, orange, aqua), direct labels on
+# every series (orange/aqua sit below 3:1 contrast on white, so they are never the only cue).
+
+# %%
+import matplotlib
+if "__file__" in globals(): matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+INK, INK2, GRID, MUTED = "#191919", "#666666", "#e6e6e6", "#b3b3b3"
+S1, S2, S3 = "#257de0", "#f47230", "#00b894"
+plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 160, "font.size": 10, "axes.edgecolor": GRID,
+                     "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "text.color": INK,
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+                     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
+                     "lines.linewidth": 2, "axes.titleweight": "bold", "axes.titlesize": 11, "axes.titlelocation": "left"})
+FIG = Path("/kaggle/working/figures") if ON_KAGGLE else ROOT / "docs/figures"
+FIG.mkdir(parents=True, exist_ok=True)
+def save(fig, name):
+    fig.savefig(FIG / f"{name}.png", bbox_inches="tight", facecolor="white")
+    if "__file__" in globals(): plt.close(fig)
+    else: plt.show()
+
+# %%
 df = pd.read_csv(DATA / "train/train.csv")
 breeds = pd.read_csv(DATA / "breed_labels.csv")
 states = pd.read_csv(DATA / "state_labels.csv")
@@ -295,6 +319,27 @@ for frac in [0.05, 0.1, 0.2, 0.3]:
     k = int(frac * len(y))
     prec = (y[order[:k]] == 4).mean()
     print(f"top {frac:>4.0%}: precision {prec:.3f}  vs random {base_rate:.3f}  (lift ×{prec/base_rate:.2f})")
+
+# %%
+show = ["B1: type × age-bucket lookup", "B2: logistic regression (form)", "M2: LightGBM (form + text) [deployed when no photo]",
+        "M3: LightGBM (form + text + cover photo) [deployed]", "A1: M3 + Google Vision/NL API features (not deployed)"]
+short = ["Type × age rule", "Logistic regression", "LightGBM: form + text", "+ cover-photo score (deployed)", "+ paid Google APIs"]
+rd = pd.DataFrame(results).set_index("model").loc[show]
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), gridspec_kw={"width_ratios": [1.25, 1]})
+ax = axes[0]
+cols = [S1 if "deployed]" in m else MUTED for m in show]
+ax.barh(range(len(show))[::-1], rd.qwk, color=cols, height=0.6)
+for i, v in enumerate(rd.qwk): ax.text(v + 0.005, len(show) - 1 - i, f"{v:.3f}", va="center", color=INK, fontsize=9)
+ax.set_yticks(range(len(show))[::-1], short); ax.set_xlabel("QWK (rescuer-grouped 5-fold CV)")
+ax.set_xlim(0, rd.qwk.max() * 1.15); ax.grid(axis="y", visible=False)
+ax.set_title("Adoption-wait model vs baselines")
+ax = axes[1]
+ax.plot([0, 0.75], [0, 0.75], color=MUTED, linestyle="--", linewidth=1.2)
+ax.text(0.53, 0.47, "perfect calibration", color=INK2, fontsize=8, rotation=38)
+ax.scatter(cal.pred, cal.obs, s=64, color=S1, edgecolor="white", linewidth=2, zorder=3)
+ax.set_xlabel("Predicted P(100+ days), decile mean"); ax.set_ylabel("Observed share")
+ax.set_xlim(0, 0.75); ax.set_ylim(0, 0.75); ax.set_title("Long-stay probability is calibrated")
+fig.tight_layout(); save(fig, "adoption_models_calibration")
 
 # %% [markdown]
 # ## 10. Fit final models on all data and export for the browser

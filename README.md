@@ -31,7 +31,7 @@ All numbers come from the notebooks in [`notebooks/`](notebooks).
 | Model | QWK | Long-stay AUC | MAE (days) |
 |---|---|---|---|
 | Class prior | 0.000 | 0.500 | 43.8 |
-| Type × age rule of thumb | 0.224 | 0.634 | 42.8 |
+| Type × age rule of thumb | 0.223 | 0.634 | 42.8 |
 | Logistic regression | 0.242 | 0.683 | 42.2 |
 | LightGBM, form + text (**deployed when no photo**) | 0.385 | 0.772 | 39.2 |
 | + cover-photo score (**deployed with photo**) | **0.419** | **0.786** | **38.3** |

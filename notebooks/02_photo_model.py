@@ -13,8 +13,13 @@
 # same 224×224 resized pixels.
 
 # %%
-import json, glob, time, warnings
+import json, glob, time, warnings, importlib.util, subprocess, sys
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+# Kaggle images ship torch/torchvision; ONNX tooling may be missing
+for mod, pkg in [("onnx", "onnx"), ("onnxruntime", "onnxruntime")]:
+    if importlib.util.find_spec(mod) is None:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", pkg])
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageFile
@@ -33,12 +38,36 @@ if ON_KAGGLE:
     PAW = Path(glob.glob("/kaggle/input/**/petfinder-pawpularity-score", recursive=True)[0])
     ADO = Path(glob.glob("/kaggle/input/**/petfinder-adoption-prediction", recursive=True)[0])
     OUT, CACHE = Path("/kaggle/working/export"), Path("/kaggle/working/cache")
+    ROOT = Path("/kaggle/working")
 else:
     ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
     PAW, ADO = ROOT / "data/raw/petfinder-pawpularity-score", ROOT / "data/raw/petfinder-adoption-prediction"
     OUT, CACHE = ROOT / "web/public/models", ROOT / "data/cache"
 OUT.mkdir(parents=True, exist_ok=True); CACHE.mkdir(parents=True, exist_ok=True)
 
+# %% [markdown]
+# Figure style: white surface, recessive grid, validated categorical slots (blue, orange, aqua), direct labels on
+# every series (orange/aqua sit below 3:1 contrast on white, so they are never the only cue).
+
+# %%
+import matplotlib
+if "__file__" in globals(): matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+INK, INK2, GRID, MUTED = "#191919", "#666666", "#e6e6e6", "#b3b3b3"
+S1, S2, S3 = "#257de0", "#f47230", "#00b894"
+plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 160, "font.size": 10, "axes.edgecolor": GRID,
+                     "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "text.color": INK,
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+                     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
+                     "lines.linewidth": 2, "axes.titleweight": "bold", "axes.titlesize": 11, "axes.titlelocation": "left"})
+FIG = Path("/kaggle/working/figures") if ON_KAGGLE else ROOT / "docs/figures"
+FIG.mkdir(parents=True, exist_ok=True)
+def save(fig, name):
+    fig.savefig(FIG / f"{name}.png", bbox_inches="tight", facecolor="white")
+    if "__file__" in globals(): plt.close(fig)
+    else: plt.show()
+
+# %%
 paw = pd.read_csv(PAW / "train.csv")
 y = paw.Pawpularity.values.astype(float)
 print(paw.shape, "mean", y.mean().round(2), "std", y.std().round(2), "share at 100:", (y == 100).mean().round(3))
@@ -100,24 +129,41 @@ def embed_all(paths, tag):
     cache = CACHE / f"{tag}.npz"
     if cache.exists():
         z = np.load(cache, allow_pickle=True); return {b: z[b] for b in BACKBONES}, pd.DataFrame(list(z["heur"]))
-    sess = {b: ort.InferenceSession(str(CACHE / f"{b}.onnx"), providers=["CPUExecutionProvider"]) for b in BACKBONES}
-    embs = {b: [] for b in BACKBONES}; heur = []; batch = []
+    # GPU (Kaggle): run the same PyTorch modules that were exported; CPU: run the exported ONNX files.
+    # Section 2b checks the two give the same embeddings.
+    use_gpu = torch.cuda.is_available()
+    if use_gpu:
+        nets = {b: Embed(b).eval().cuda() for b in BACKBONES}
+        def run_b(b, x):
+            with torch.no_grad(): return nets[b](torch.from_numpy(x).cuda()).cpu().numpy()
+    else:
+        sess = {b: ort.InferenceSession(str(CACHE / f"{b}.onnx"), providers=["CPUExecutionProvider"]) for b in BACKBONES}
+        run_b = lambda b, x: sess[b].run(None, {"pixels": x})[0]
+    embs = {b: [] for b in BACKBONES}; heur = []
     t0 = time.time()
-    def flush():
-        x = np.stack(batch).transpose(0, 3, 1, 2).astype(np.float32)
-        for b in BACKBONES: embs[b].append(sess[b].run(None, {"pixels": x})[0])
-        batch.clear()
-    for i, p in enumerate(paths):
-        px, w, h = load_pixels(p); heur.append(heuristics(px, w, h)); batch.append(px)
-        if len(batch) == 64: flush()
-        if i % 2000 == 0: print(f"{tag}: {i}/{len(paths)}  {time.time()-t0:.0f}s")
-    if batch: flush()
+    with ThreadPoolExecutor(8) as pool:                       # JPEG decode + resize is the CPU bottleneck
+        for start in range(0, len(paths), 64):
+            loaded = list(pool.map(load_pixels, paths[start:start + 64]))
+            heur += [heuristics(px, w, h) for px, w, h in loaded]
+            x = np.stack([px for px, _, _ in loaded]).transpose(0, 3, 1, 2).astype(np.float32)
+            for b in BACKBONES: embs[b].append(run_b(b, x))
+            if start % 2048 == 0: print(f"{tag}: {start}/{len(paths)}  {time.time()-t0:.0f}s  ({'GPU' if use_gpu else 'CPU/ONNX'})")
     embs = {b: np.concatenate(v) for b, v in embs.items()}
     np.savez(cache, heur=np.array(heur, dtype=object), **embs)
     return embs, pd.DataFrame(heur)
 
 E, H = embed_all([PAW / "train" / f"{i}.jpg" for i in paw.Id], "pawpularity")
 print({b: e.shape for b, e in E.items()}, H.shape)
+
+# %% [markdown]
+# ### 2b. Parity: PyTorch module vs the exported ONNX file (what the browser runs)
+
+# %%
+_x = np.stack([load_pixels(PAW / "train" / f"{i}.jpg")[0] for i in paw.Id[:16]]).transpose(0, 3, 1, 2).astype(np.float32)
+for b in BACKBONES:
+    with torch.no_grad(): t_out = Embed(b).eval()(torch.from_numpy(_x)).numpy()
+    o_out = ort.InferenceSession(str(CACHE / f"{b}.onnx"), providers=["CPUExecutionProvider"]).run(None, {"pixels": _x})[0]
+    print(f"{b}: max |torch − onnx| = {np.abs(t_out - o_out).max():.2e}  (embedding scale ~{np.abs(t_out).mean():.2f})")
 
 # %% [markdown]
 # ## 3. Validation: 5-fold CV (stratified on score deciles)
@@ -225,6 +271,17 @@ ado["ps_within"] = ado.photo_score - ado.groupby("RescuerID").photo_score.transf
 multi = ado[has & (ado.groupby("RescuerID").PetID.transform("count") >= 5)]
 print("Within-rescuer Spearman (rescuers with ≥5 listings):",
       round(spearmanr(multi.ps_within, multi.AdoptionSpeed - multi.groupby("RescuerID").AdoptionSpeed.transform("mean"))[0], 4))
+
+# %%
+qt = ado.groupby(q).AdoptionSpeed.apply(lambda s_: (s_ == 4).mean())
+fig, ax = plt.subplots(figsize=(6.4, 3.4))
+ax.bar(range(5), qt.values * 100, color=S1, width=0.62)
+for i, v in enumerate(qt.values * 100): ax.text(i, v + 0.8, f"{v:.0f}%", ha="center", color=INK, fontsize=10)
+ax.set_xticks(range(5), ["Lowest", "2nd", "3rd", "4th", "Highest"])
+ax.set_xlabel("Cover-photo appeal score (quintile)"); ax.set_ylabel("Waited 100+ days (%)")
+ax.set_ylim(0, max(qt.values * 100) * 1.18); ax.grid(axis="x", visible=False)
+ax.set_title(f"Better first photos, shorter stays ({len(ado[has]):,} adoption listings)")
+save(fig, "photo_quintiles_long_stay")
 
 # %% [markdown]
 # ### Does the photo score improve the adoption-wait model?
