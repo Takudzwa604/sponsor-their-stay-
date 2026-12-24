@@ -110,7 +110,7 @@ Booster adds **18.8 MB** on first use (15 MB model, 3.9 MB runtime). Browsers ca
 
 **Expected funds (assumptions stated).** The simulator's median is **RM1.44 per sponsor-page visitor** with a fixed ask
 and **RM1.75** with pooled Thompson sampling: about **RM1,400–1,750 per 1,000 visitors**. That assumes 2–8% of visitors
-are willing to give and a median willingness to give of RM15–60. Halving those assumptions still leaves about RM700. On
+are willing to give and a median willingness to give of RM15–60. Halving the share willing to give still leaves about RM700–875. On
 top, an assumed 200 rescuers × 10% unlocking × RM5 = RM100 from the booster. **Even on a paid CDN, funds exceed running costs by more
 than 300×.** The main real cost is the gateway's per-payment fee, which sponsors' gifts cover.
 
