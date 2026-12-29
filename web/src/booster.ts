@@ -1,4 +1,4 @@
-// Premium "Profile Booster": rank a rescuer's photos and pick the cover, all on-device.
+// Premium "Photo Booster": rank a rescuer's photos and pick the cover, all on-device.
 import type { PhotoModel, PhotoResult } from "./model/photo";
 
 const FREE_PHOTOS = 3;
@@ -20,7 +20,7 @@ export function renderBooster(app: HTMLElement, esc: (s: unknown) => string) {
   app.innerHTML = `
   <div class="grid">
     <section class="card">
-      <h2>Profile Booster <span class="badge ${unlocked ? "ok" : "mid"}">${unlocked ? "Unlocked" : `Free: ${FREE_PHOTOS} photos`}</span></h2>
+      <h2>Photo Booster <span class="badge ${unlocked ? "ok" : "mid"}">${unlocked ? "Unlocked" : `Free: ${FREE_PHOTOS} photos`}</span></h2>
       <p>Upload the photos you have of one animal. The booster scores how eye-catching each one is, picks the best cover photo
          and tells you what to fix. <strong>Photos never leave your device</strong>: the model runs in your browser.</p>
       <label class="drop" id="drop">
