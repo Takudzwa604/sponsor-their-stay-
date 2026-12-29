@@ -13,3 +13,6 @@ models/*.onnx
 # competition images used only for local browser parity checks
 web/test-fixtures/images/
 notebooks/kaggle/*.ipynb
+
+# Unsplash photos for recording the demo video (not ours to redistribute in the repo)
+docs/media/*-unsplash.jpg

@@ -6,9 +6,13 @@ first 10 seconds. Flashy editing earns nothing; clarity does.
 
 ## Before recording (10-minute checklist)
 
-- [ ] **Photos you're allowed to show publicly.** Use your own pet photos or ones with a free licence (e.g. Unsplash or
-      Pexels), **not** the competition's Pawpularity images. You need: 1 clear, bright, close-up photo of a cat; 1 dim
-      or blurry photo of the same or a similar cat; 4–5 mixed photos of one animal for the booster. Put them in one folder.
+- [ ] **Photos (ready):** six Unsplash photos are in `docs/media/` (git-ignored; Unsplash License, free to use in the
+      video; credit the photographers in the YouTube description as a courtesy). Tested on the live site:
+      - **Weak cover:** `himanshu-choudhary-…-unsplash.jpg`: appeal 30, Comot's wait rises to **~60 days (34%)**
+      - **Strong cover:** `marin-tulard-…-unsplash.jpg`: appeal 48, wait drops to **~38 days (17%)**
+      - **Booster:** drop all six; it recommends the marin photo (48) and ranks himanshu (30) last.
+      Note: faked "bad" photos (darkened/blurred) don't work. The model judges pose and framing, not exposure,
+      so always use real photos.
 - [ ] Open a **fresh private/incognito window** (so gift totals and the booster unlock start from zero), and set the
       browser window to 1920×1080 with zoom at 110–125% so text is readable on YouTube. Hide the bookmarks bar.
 - [ ] Open tabs in this order:
@@ -56,13 +60,13 @@ Voiceover is ~370 words (about 2:30 spoken, leaving room for pauses). Times are 
 
 **Screen:**
 1. Click the **Comot (kitten)** example: "~51 days".
-2. Click "Add the cover photo" and choose the **dim/blurry** photo: appeal score low, wait rises (around 60+ days), and
-   the top suggestion becomes "Use a stronger cover photo … −20-something days".
-3. Choose the **bright close-up** instead: wait drops (around 40 days).
+2. Click "Add the cover photo" and choose **himanshu** (full-body, on concrete): appeal 30/100, wait rises to ~60 days,
+   and the top suggestion becomes "Use a stronger cover photo … −19 days".
+3. Click **Remove**, then add **marin** (close portrait): appeal 48/100, wait drops to ~38 days.
 
 **Voiceover:**
 > "Photos matter. An image model scores the cover photo on the rescuer's own device; it's never uploaded. A weak photo
-> pushes Comot's wait up; a strong one brings it down by weeks. Across fourteen thousand real listings, animals with
+> pushes Comot's wait up; a strong one brings it down by three weeks. Across fourteen thousand real listings, animals with
 > the weakest photos were two and a half times as likely to wait over a hundred days."
 
 ---
@@ -86,7 +90,7 @@ Voiceover is ~370 words (about 2:30 spoken, leaving room for pauses). Times are 
 ### 5 · Photo Booster: the premium feature (1:40–2:05)
 
 **Screen:**
-1. Click **Photo Booster ✨**. Drop 4–5 photos: 3 get scored (free tier) and the best gets "★ Recommended cover photo".
+1. Click **Photo Booster ✨**. Drop all six photos: 3 get scored (free tier) and the best gets "★ Recommended cover photo".
 2. Click **Donate RM5 & unlock (simulated)**, then drop the photos again: all scored, with fix-it tips such as "Too dark".
 
 **Voiceover:**
